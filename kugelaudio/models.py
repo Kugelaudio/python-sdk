@@ -139,6 +139,10 @@ class StreamingTranscriptionEvent:
     # True on the turn's revision: an ``alternatives`` frame whose text is a
     # more accurate transcript of the whole turn than its final's.
     revises_final: bool = False
+    # Set on a revision whose text spans more than its own turn: the number of
+    # finals it replaces, the turn's own and the ones right before it (2 when
+    # a turn resumed a short final's sentence). None when it revises one final.
+    revised_finals: Optional[int] = None
     # Set only on a stream opened with ``speaker_labels=True``. ``partial``
     # events carry the turn's ``turn_index``, the speaker heard most so far
     # (``speaker``, ``None`` before any speech) and ``speaker_segments``; a
@@ -160,6 +164,11 @@ class StreamingTranscriptionEvent:
             model_revision=data.get("model_revision"),
             language=data.get("language"),
             revises_final=bool(data.get("revises_final", False)),
+            revised_finals=(
+                int(data["revised_finals"])
+                if data.get("revised_finals") is not None
+                else None
+            ),
             turn_end_reason=data.get("turn_end_reason"),
             turn_end_confidence=(
                 float(data["turn_end_confidence"])
