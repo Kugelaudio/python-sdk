@@ -95,6 +95,9 @@ class TurnDecision:
     inference_ms: float | None = None
     transcript: str = ""
     threshold: float | None = None
+    # Session's speaker pause rhythm and false-cutoff risk at this observation.
+    continuation_pause_ema_s: float | None = None
+    interruption_risk: float | None = None
 
 
 class TurnDetector:
@@ -354,6 +357,8 @@ class TurnSession:
                     duration_ms,
                     transcript=self._transcript,
                     threshold=self._policy.threshold,
+                    continuation_pause_ema_s=self._continuation_pause_ema_s,
+                    interruption_risk=self._interruption_risk,
                 )
             temporal = self._policy.temporal
             score_index = self._next_temporal_score_index
@@ -446,6 +451,8 @@ class TurnSession:
                     inference_ms=inference_ms,
                     transcript=self._transcript,
                     threshold=self._policy.threshold,
+                    continuation_pause_ema_s=self._continuation_pause_ema_s,
+                    interruption_risk=self._interruption_risk,
                 )
             self._ensure_active()
             if (
@@ -508,6 +515,8 @@ class TurnSession:
                     inference_ms,
                     self._scored_transcript,
                     self._decision_threshold,
+                    continuation_pause_ema_s=self._continuation_pause_ema_s,
+                    interruption_risk=self._interruption_risk,
                 )
             return TurnDecision(
                 False,
@@ -517,6 +526,8 @@ class TurnSession:
                 inference_ms,
                 self._scored_transcript,
                 self._decision_threshold,
+                continuation_pause_ema_s=self._continuation_pause_ema_s,
+                interruption_risk=self._interruption_risk,
             )
         if duration_ms >= self._policy.timeout_ms:
             self._ended = True
@@ -528,6 +539,8 @@ class TurnSession:
                 inference_ms,
                 self._scored_transcript,
                 self._decision_threshold,
+                continuation_pause_ema_s=self._continuation_pause_ema_s,
+                interruption_risk=self._interruption_risk,
             )
         return TurnDecision(
             False,
@@ -537,6 +550,8 @@ class TurnSession:
             inference_ms,
             self._scored_transcript,
             self._decision_threshold,
+            continuation_pause_ema_s=self._continuation_pause_ema_s,
+            interruption_risk=self._interruption_risk,
         )
 
     def speech_resumed(self) -> None:

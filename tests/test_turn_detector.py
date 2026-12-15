@@ -500,6 +500,57 @@ def test_false_cutoff_feedback_raises_later_temporal_threshold() -> None:
 
     assert decision.end_turn is False
     assert decision.threshold == pytest.approx(0.7310586)
+    assert decision.interruption_risk == pytest.approx(1.0)
+    assert decision.continuation_pause_ema_s == pytest.approx(0.7 * 0.3 + 0.3 * 0.35)
+
+
+def test_every_decision_carries_the_session_pause_rhythm() -> None:
+    session, _ = _session(complete=0.1)
+
+    early = session.observe_silence(100)
+    assert early.reason is TurnDecisionReason.INSUFFICIENT_SILENCE
+    assert early.continuation_pause_ema_s == pytest.approx(0.3)
+    assert early.interruption_risk == pytest.approx(0.0)
+
+    session.observe_silence(400)
+    session.speech_resumed()
+    held = session.observe_silence(300)
+
+    assert held.reason is TurnDecisionReason.MODEL_HOLD
+    # Without a temporal policy the session keeps its initial rhythm.
+    assert held.continuation_pause_ema_s == pytest.approx(0.3)
+    assert held.interruption_risk == pytest.approx(0.0)
+
+
+def test_temporal_decision_rhythm_follows_resumed_pauses() -> None:
+    predictor = _Predictor(TurnProbabilities(0.1, 0.9, 0.0, 0.0))
+    raw = _policy().model_dump()
+    raw["languages"]["en"].update(
+        {
+            "action_delay_ms": 200,
+            "temporal": {
+                "score_points_ms": [200],
+                "threshold_logits": [0.0],
+                "feedback_penalty": [0.0],
+                "pause_penalty": [0.0],
+            },
+        }
+    )
+    session = TurnDetector(
+        predictor,
+        TurnPolicy.model_validate(raw),
+        variant_path="onnx/recommended",
+    ).create_session("en")
+    session.push_audio(np.ones(1600, dtype=np.float32) * 0.1)
+    session.update_transcript("still speaking")
+
+    session.observe_silence(900)
+    session.speech_resumed()
+    decision = session.observe_silence(200)
+
+    assert decision.reason is TurnDecisionReason.MODEL_HOLD
+    assert decision.continuation_pause_ema_s == pytest.approx(0.7 * 0.3 + 0.3 * 0.9)
+    assert decision.interruption_risk == pytest.approx(0.0)
 
 
 @pytest.mark.parametrize("timeout_ms", [0, 599])
