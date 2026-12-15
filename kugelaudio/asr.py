@@ -455,10 +455,9 @@ class ASRResource:
                 ``turn_index``, ``speaker`` and ``speaker_segments``, and each
                 closed turn a ``speaker_labels`` event with its text split into
                 ``speaker_parts``. Needs 16 kHz audio.
-            partial_min_words: Words a partial needs before it is sent, 1 to 64.
-                Omit it for the default of 3. A voice agent that stops talking
-                when the caller interrupts can pass 1 to see the caller's first
-                word sooner, at the price of more short partials.
+            partial_min_words: Deprecated, no effect: partials already arrive
+                from the caller's first word. Still accepted (1 to 64) so
+                existing code keeps working; leave it out.
 
         Yields:
             A :class:`StreamingTranscriptionEvent` per partial, final and
