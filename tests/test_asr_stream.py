@@ -305,6 +305,25 @@ def test_config_carries_speaker_labels(ws_env, mode):
     }
 
 
+@MODES
+def test_config_carries_the_internal_turn_signal_opt_in(ws_env, mode):
+    server, client = ws_env
+    _collect(
+        client,
+        mode,
+        [b"\x00\x00"],
+        sample_rate=16000,
+        turn_detection="kugelturn",
+        _report_turn_signal=True,
+    )
+    assert server.config == {
+        "type": "config",
+        "sample_rate": 16000,
+        "turn_detection": "kugelturn",
+        "report_turn_signal": True,
+    }
+
+
 def test_config_passes_a_single_language_code_through(ws_env):
     server, client = ws_env
     _collect(
@@ -648,6 +667,63 @@ def test_event_speaker_fields_default_empty_and_parse_a_silent_part():
     event = StreamingTranscriptionEvent.from_dict(FINAL)
     assert (event.turn_index, event.speaker) == (None, None)
     assert event.speaker_segments == [] and event.speaker_parts == []
+
+
+_TURN_SIGNAL = {
+    "silence_ms": 200,
+    "complete": 0.93,
+    "incomplete": 0.04,
+    "backchannel": 0.01,
+    "wait": 0.02,
+    "threshold": 0.8,
+    "end_turn": False,
+    "continuation_pause_ema_s": 0.41,
+    "interruption_risk": 0.12,
+}
+
+
+def test_stream_parses_a_turn_signal_frame_without_warning(caplog):
+    from kugelaudio.asr import _FrameReader
+    from kugelaudio.models import TurnSignal
+
+    reader = _FrameReader()
+    with caplog.at_level("WARNING", logger="kugelaudio.asr"):
+        event = reader.event(
+            json.dumps(
+                {
+                    "type": "turn_signal",
+                    "partial_text": "",
+                    "is_final": False,
+                    "turn_signal": _TURN_SIGNAL,
+                }
+            )
+        )
+    assert event is not None
+    assert event.type == "turn_signal"
+    assert event.turn_signal == TurnSignal(
+        silence_ms=200,
+        complete=0.93,
+        incomplete=0.04,
+        backchannel=0.01,
+        wait=0.02,
+        threshold=0.8,
+        end_turn=False,
+        continuation_pause_ema_s=0.41,
+        interruption_risk=0.12,
+    )
+    assert caplog.records == []
+    unset = {key: value for key, value in _TURN_SIGNAL.items() if key != "threshold"}
+    assert TurnSignal.from_dict(unset).threshold is None
+    assert StreamingTranscriptionEvent.from_dict({"partial_text": "hi"}).turn_signal is None
+
+
+def test_a_turn_signal_without_its_scores_raises():
+    from kugelaudio.models import TurnSignal
+
+    with pytest.raises(KeyError, match="complete"):
+        TurnSignal.from_dict(
+            {key: value for key, value in _TURN_SIGNAL.items() if key != "complete"}
+        )
 
 
 def test_stream_accepts_speech_activity_frame_without_warning(caplog):

@@ -120,6 +120,41 @@ class TranscriptionResponse:
 
 
 @dataclass(frozen=True)
+class TurnSignal:
+    """Internal: one KugelTurn score, sent only to streams that opt in.
+
+    Fluid 1 fuses these with its own floor logic; the public API does not
+    document them and may change them.
+    """
+
+    silence_ms: int
+    complete: float
+    incomplete: float
+    backchannel: float
+    wait: float
+    threshold: Optional[float]
+    end_turn: bool
+    continuation_pause_ema_s: float
+    interruption_risk: float
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "TurnSignal":
+        """Parse the frame's ``turn_signal``; a missing score raises ``KeyError``."""
+        threshold = data.get("threshold")
+        return cls(
+            silence_ms=int(data["silence_ms"]),
+            complete=float(data["complete"]),
+            incomplete=float(data["incomplete"]),
+            backchannel=float(data["backchannel"]),
+            wait=float(data["wait"]),
+            threshold=None if threshold is None else float(threshold),
+            end_turn=bool(data["end_turn"]),
+            continuation_pause_ema_s=float(data["continuation_pause_ema_s"]),
+            interruption_risk=float(data["interruption_risk"]),
+        )
+
+
+@dataclass(frozen=True)
 class StreamingTranscriptionEvent:
     """Replaceable rolling ASR hypothesis from the public WebSocket."""
 
@@ -153,6 +188,8 @@ class StreamingTranscriptionEvent:
     speaker: Optional[str] = None
     speaker_segments: List[SpeakerSegment] = field(default_factory=list)
     speaker_parts: List[SpeakerPart] = field(default_factory=list)
+    # Internal: set only on a ``turn_signal`` event (see :class:`TurnSignal`).
+    turn_signal: Optional[TurnSignal] = None
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "StreamingTranscriptionEvent":
@@ -195,6 +232,11 @@ class StreamingTranscriptionEvent:
             speaker_parts=[
                 SpeakerPart.from_dict(item) for item in data.get("speaker_parts", [])
             ],
+            turn_signal=(
+                TurnSignal.from_dict(data["turn_signal"])
+                if data.get("turn_signal") is not None
+                else None
+            ),
         )
 
 

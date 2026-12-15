@@ -46,6 +46,7 @@ _TRANSCRIPT_FRAMES = frozenset(
         "speaker_labels",
         "speaker_labels_stopped",
         "speech_activity",
+        "turn_signal",
     }
 )
 _SPEAKER_LABELS_RATE = 16000
@@ -65,6 +66,8 @@ class _StreamOptions:
     dictionary_ids: list[int] | None
     speaker_labels: bool | None
     partial_min_words: int | None
+    report_turn_signal: bool = False
+    """Internal (Fluid 1): ask for KugelTurn's per-score ``turn_signal`` frames."""
 
     def config_frame(self, sample_rate: int) -> dict[str, object]:
         """The ``config`` frame: ``sample_rate`` plus only the options set.
@@ -92,6 +95,8 @@ class _StreamOptions:
             frame["speaker_labels"] = self.speaker_labels
         if self.partial_min_words is not None:
             frame["partial_min_words"] = self.partial_min_words
+        if self.report_turn_signal:
+            frame["report_turn_signal"] = True
         return frame
 
 
@@ -417,6 +422,7 @@ class ASRResource:
         dictionary_ids: list[int] | None = None,
         speaker_labels: bool | None = None,
         partial_min_words: int | None = None,
+        _report_turn_signal: bool = False,
     ) -> AsyncIterator[StreamingTranscriptionEvent]:
         """Transcribe live audio; iterate the transcript events as they arrive.
 
@@ -496,6 +502,7 @@ class ASRResource:
             dictionary_ids,
             speaker_labels,
             partial_min_words,
+            _report_turn_signal,
         )
         _check_speaker_labels(speaker_labels, rate)
         return _run_stream_async(
@@ -520,6 +527,7 @@ class ASRResource:
         dictionary_ids: list[int] | None = None,
         speaker_labels: bool | None = None,
         partial_min_words: int | None = None,
+        _report_turn_signal: bool = False,
     ) -> Iterator[StreamingTranscriptionEvent]:
         """Blocking :meth:`stream`, same arguments; input is sent from a thread.
 
@@ -544,6 +552,7 @@ class ASRResource:
             dictionary_ids,
             speaker_labels,
             partial_min_words,
+            _report_turn_signal,
         )
         _check_speaker_labels(speaker_labels, rate)
         return _run_stream_sync(
