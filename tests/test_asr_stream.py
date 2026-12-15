@@ -648,6 +648,27 @@ def test_event_speaker_fields_default_empty_and_parse_a_silent_part():
     event = StreamingTranscriptionEvent.from_dict(FINAL)
     assert (event.turn_index, event.speaker) == (None, None)
     assert event.speaker_segments == [] and event.speaker_parts == []
+
+
+def test_stream_accepts_speech_activity_frame_without_warning(caplog):
+    from kugelaudio.asr import _FrameReader
+
+    reader = _FrameReader()
+    with caplog.at_level("WARNING", logger="kugelaudio.asr"):
+        event = reader.event(
+            json.dumps(
+                {
+                    "type": "speech_activity",
+                    "partial_text": "",
+                    "is_final": False,
+                }
+            )
+        )
+    assert event is not None
+    assert event.type == "speech_activity"
+    assert event.partial_text == ""
+    assert event.is_final is False
+    assert caplog.records == []
     silent = StreamingTranscriptionEvent.from_dict(
         {
             "type": "speaker_labels",

@@ -40,7 +40,13 @@ _SENDER_THREAD_NAME = "kugelaudio-asr-send"
 _SENDER_JOIN_TIMEOUT_S = 5.0
 _NORMAL_CLOSE = 1000
 _TRANSCRIPT_FRAMES = frozenset(
-    {"partial", "alternatives", "speaker_labels", "speaker_labels_stopped"}
+    {
+        "partial",
+        "alternatives",
+        "speaker_labels",
+        "speaker_labels_stopped",
+        "speech_activity",
+    }
 )
 _SPEAKER_LABELS_RATE = 16000
 _END_OF_SPEECH = json.dumps({"type": "end_of_speech"})
