@@ -19,6 +19,9 @@ class KugelLiveExtensions(TypedDict, total=False):
     """Additive Kugel options nested under ``session.kugel``."""
 
     overlap_control: Literal["cancel_on_speech", "suspend_and_classify"]
+    assistant_name: str
+    """The name the assistant goes by, such as ``"Fluid"``: 1 to 64 characters on one line.
+    The model knows it as the assistant's own name rather than reading it from the instructions."""
 
 
 if TYPE_CHECKING:

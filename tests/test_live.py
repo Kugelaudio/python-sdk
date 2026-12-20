@@ -94,6 +94,7 @@ async def test_official_client_connects_and_returns_client_delegation_context(
         "store": False,
         "kugel": {
             "overlap_control": "suspend_and_classify",
+            "assistant_name": "Fluid",
         },
     }
     manager = client.live.connect(max_retries=0)
