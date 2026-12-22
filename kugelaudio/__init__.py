@@ -74,7 +74,7 @@ from kugelaudio.streaming import (
     StreamingSessionSync,
 )
 
-__version__ = "2.11.0"
+__version__ = "2.12.0"
 __all__ = [
     "Audio",
     "AudioChunk",

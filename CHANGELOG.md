@@ -1,3 +1,5 @@
+## [kugelaudio-python-sdk-v2.12.0](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.11.0...python-sdk-v2.12.0) (2026-12-22)
+
 ## Unreleased
 
 - Watermark verification uploads the clip over HTTPS to the free hosted
