@@ -1890,6 +1890,8 @@ class MultiContextSession(_DiagnosedSession):
         text: str,
         flush: bool = False,
         chunk_complete_idle_timeout: Optional[float] = None,
+        *,
+        keep_session: bool = False,
     ) -> AsyncIterator[AudioChunk]:
         """Send text to a specific context and yield audio chunks.
 
@@ -1900,6 +1902,9 @@ class MultiContextSession(_DiagnosedSession):
             chunk_complete_idle_timeout: Override how long to wait after
                 ``chunk_complete`` for follow-up chunks. ``0`` returns
                 immediately after the first completion signal.
+            keep_session: When ``True`` with ``flush=True``, flush buffered
+                text and emit ``final`` without closing the engine continuation
+                session, so the next flush in this context reuses acoustic state.
 
         Yields:
             AudioChunk as audio is generated
@@ -1911,6 +1916,7 @@ class MultiContextSession(_DiagnosedSession):
                 text,
                 flush=flush,
                 chunk_complete_idle_timeout=chunk_complete_idle_timeout,
+                keep_session=keep_session,
                 op=op,
             ):
                 op.record_chunk(len(chunk.audio))
@@ -1923,6 +1929,7 @@ class MultiContextSession(_DiagnosedSession):
         *,
         flush: bool,
         chunk_complete_idle_timeout: Optional[float],
+        keep_session: bool = False,
         op: Operation,
     ) -> AsyncIterator[AudioChunk]:
         """The send/receive engine behind :meth:`send`."""
@@ -1952,7 +1959,9 @@ class MultiContextSession(_DiagnosedSession):
         if context_id not in self._contexts:
             await self.create_context(context_id)
 
-        frame = {"text": text, "context_id": context_id, "flush": flush}
+        frame: Dict[str, Any] = {"text": text, "context_id": context_id, "flush": flush}
+        if keep_session:
+            frame["keep_session"] = True
         self._turn_frames.setdefault(context_id, []).append(frame)
         op.set_stage(STAGE_SENDING_REQUEST)
         await self._ws_send(frame, replayable=True)

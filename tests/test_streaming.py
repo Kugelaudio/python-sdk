@@ -2971,3 +2971,31 @@ class TestWordTimestampOriginalOffsets:
         stamps = session.get_word_timestamps("ctx-a")
         assert stamps[0].original_text == "About 12,000 visitors."
         assert stamps[1].original_char_start == 6
+
+    @pytest.mark.asyncio
+    async def test_multi_context_send_keep_session_frame(self):
+        messages = [
+            _make_audio_msg_with_ctx("ctx-a", idx=0),
+            json.dumps({"chunk_complete": True, "chunk_id": 0, "context_id": "ctx-a"}),
+            json.dumps({"final": True, "context_id": "ctx-a"}),
+            _make_audio_msg_with_ctx("ctx-a", idx=0),
+            json.dumps({"chunk_complete": True, "chunk_id": 1, "context_id": "ctx-a"}),
+            json.dumps({"final": True, "context_id": "ctx-a"}),
+        ]
+        ws = MockWebSocket(messages)
+        session = MultiContextSession(
+            api_key="test",
+            tts_url="http://localhost:8000",
+        )
+        session._ws = ws
+        session._is_started = True
+        session._contexts.add("ctx-a")
+        async for _ in session.send("ctx-a", "First part.", flush=True, keep_session=True):
+            pass
+        async for _ in session.send("ctx-a", "Second part.", flush=True):
+            pass
+        sent = [json.loads(raw) for raw in ws._sent]
+        assert sent == [
+            {"text": "First part.", "context_id": "ctx-a", "flush": True, "keep_session": True},
+            {"text": "Second part.", "context_id": "ctx-a", "flush": True},
+        ]
