@@ -1,3 +1,11 @@
+## Unreleased
+
+- Watermark verification uploads the clip over HTTPS to the free hosted
+  detector and verifies its signed verdict. The SDK keeps the existing
+  detection methods and drops the bundled local detector and customer
+  attribution. Existing code must pass `WatermarkDetector(allow_upload=True)`;
+  without it, detection raises `WatermarkUploadNotAllowedError` and sends nothing.
+
 ## [kugelaudio-python-sdk-v2.11.0](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.10.1...python-sdk-v2.11.0) (2026-11-26)
 
 ## [kugelaudio-python-sdk-v2.10.1](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.10.0...python-sdk-v2.10.1) (2026-11-25)

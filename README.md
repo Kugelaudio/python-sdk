@@ -1073,9 +1073,9 @@ client.close()
 
 ## Verifying the AI-generated watermark
 
-Audio produced by the API carries an in-band watermark (EU AI Act Art. 50)
-alongside the `X-KugelAudio-AI-Generated: true` response header. The optional
-`watermark` extra verifies a clip locally.
+Install the optional `watermark` extra to verify a clip with the free hosted
+detector. Detection uploads the recording to KugelAudio over HTTPS, so it runs
+only with `allow_upload=True`. It does not require an API key.
 
 ```bash
 pip install "kugelaudio[watermark]"
@@ -1084,30 +1084,31 @@ pip install "kugelaudio[watermark]"
 ```python
 from kugelaudio.watermark import WatermarkDetector
 
-detector = WatermarkDetector()          # load once, reuse
+detector = WatermarkDetector(allow_upload=True)
 result = detector.detect_file("speech.wav")
 
-if result.ai_generated:
-    print(f"AI-generated (confidence {result.confidence:.3f})")
-    print(f"source id {result.customer_id}")
+print(result.verdict, result.confidence)
+print(result.token)
 ```
 
-`detect(samples, sample_rate)` scores an in-memory mono float array at any
-rate. It resamples to the watermark's native 24 kHz before scoring. There is
-one bundled KugelAudio detector; it is numpy-only, works offline, and does not
-take a backend argument.
+`detect(samples, sample_rate)` uploads your mono floating-point samples as a 32-bit
+float WAV file and nothing else.
+`detect_file(path)` uploads the original mono audio file unchanged, including any
+metadata in it. The hosted detector
+accepts clips from 1 to 40 seconds, up to 20 MiB. For a longer recording, check
+an excerpt. A 40-second clip can take several minutes. The SDK checks the result's
+signature and matches its signed SHA-256 digest to the bytes it sent.
 
-The payload is a 12-bit source id (`0`–`4095`) encoded as a codeword across 30
-detector windows (roughly four seconds), rather than as two raw bits. Presence
-can be reported from a shorter clip, but `customer_id` remains unset until
-there is enough aligned payload evidence to attribute the source.
+`verdict` is `marked`, `not_marked`, or `no_speech`. The original
+`ai_generated` boolean is true for `marked`. The hosted detector checks for
+presence, so `customer_id` and `windows` are always `None`.
 
-Scoring is duration-dependent — more audio means more windows to average — so
-clips shorter than one second are rejected rather than answered unreliably;
-pass `min_seconds=` if you accept a weaker verdict. Multi-channel, integer,
-empty, non-finite, and out-of-range audio raises `WatermarkAudioError` instead
-of being silently coerced, because each of those would change the verdict you
-are about to act on.
+Upgrading from 2.11 or earlier: those releases scored clips on your machine and
+could report a `customer_id`. Local detection and attribution are gone. Without
+`allow_upload=True`, `detect` and `detect_file` raise
+`WatermarkUploadNotAllowedError` and send nothing. `api_url` must be an HTTPS
+origin. If you pass your own `http_client`, keep its certificate verification on:
+the client carries the recording.
 
 ## Agent skills
 

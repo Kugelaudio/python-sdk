@@ -91,15 +91,7 @@ turn-detection = [
     "transformers>=5.13.0,<6; python_version >= '3.11'",
 ]
 watermark = [
-    # Local verification of the AI-generated-audio watermark (EU AI Act
-    # Art. 50). The bundled "lite" detector is 37k parameters reimplemented on
-    # numpy (kugelaudio/watermark/_lite.py), so this extra deliberately pulls
-    # NO tensor runtime — the whole point is that verifying a clip costs a
-    # numpy install, not a torch install. The weights ship in the wheel
-    # (~152 KB, SHA-256 pinned), so detection also works offline.
-    #
-    # Latest stable verified against PyPI 2026-08-12: numpy 2.x, soundfile
-    # 0.14.0. soundfile is only needed by detect_file().
+    "cryptography>=50.0.0",
     "numpy>=1.26.0,<3",
     "soundfile>=0.12.0",
 ]
@@ -149,11 +141,13 @@ include = [
 
 [dependency-groups]
 dev = [
+    "cryptography>=50.0.0",
     "numpy>=1.26.0,<3",
     "openai[realtime]>=3.14.1,<4; python_version >= '3.10'",
     "pydantic>=2.13.4,<3",
     "pytest>=8.4.2",
     "pytest-asyncio>=1.2.0",
+    "soundfile>=0.12.0",
 ]
 
 [tool.pytest.ini_options]
