@@ -1,3 +1,9 @@
+## Unreleased
+
+- The `turn-detection` extra accepts `huggingface-hub` 2.x, so a fresh install gets
+  transformers 5.25.0 or later, which fixes CVE-2026-145808. Installs that keep
+  `huggingface-hub` 1.x still resolve, with an older transformers.
+
 ## [kugelaudio-python-sdk-v2.12.0](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.11.0...python-sdk-v2.12.0) (2026-12-22)
 
 ## Unreleased
