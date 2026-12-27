@@ -133,12 +133,16 @@ class TurnDetector:
         cpu_streams: int = 1,
         execution_provider: ExecutionProvider | None = None,
         allow_slow_arm64_cpu: bool = False,
+        policy_path: str | Path | None = None,
     ) -> TurnDetector:
         """Acquire the immutable model revision and load one shared runtime.
 
         ``execution_provider`` is an explicit portability override. Omit it to
         use the provider calibrated by the bundle policy; local macOS
         development may select ``"cpu"`` because OpenVINO is unavailable.
+        ``policy_path`` optionally loads an external validated ``policy.json``
+        (e.g. a calibrated language curve for the same model variant) in place
+        of the bundle's default policy file.
         """
         if execution_provider not in {None, "cpu", "openvino", "cuda"}:
             raise TurnBundleError(
@@ -152,7 +156,12 @@ class TurnDetector:
             cache_dir=cache_dir,
             local_files_only=local_files_only,
         )
-        policy = load_schema(downloaded.policy_path, TurnPolicy).select_preset(preset)
+        if policy_path is not None and not str(policy_path).strip():
+            raise TurnBundleError("policy_path must not be empty")
+        resolved_policy_path = (
+            Path(policy_path) if policy_path is not None else downloaded.policy_path
+        )
+        policy = load_schema(resolved_policy_path, TurnPolicy).select_preset(preset)
         predictor = TurnPredictor.from_verified_bundle(
             downloaded.bundle,
             cpu_threads=cpu_threads,

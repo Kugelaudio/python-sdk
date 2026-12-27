@@ -150,6 +150,55 @@ def test_from_pretrained_rejects_unknown_execution_provider() -> None:
         TurnDetector.from_pretrained(execution_provider="metal")  # type: ignore[arg-type]
 
 
+def test_from_pretrained_loads_explicit_policy_path_override(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    policy = _policy()
+    override_path = tmp_path / "de_policy.json"
+    override_path.write_text("{}", encoding="utf-8")
+    predictor = _Predictor(TurnProbabilities(0.8, 0.2, 0.0, 0.0))
+    load_schema_mock = Mock(return_value=policy)
+    monkeypatch.setattr(
+        "kugelaudio.turn._detector.download_bundle",
+        Mock(
+            return_value=SimpleNamespace(
+                bundle=object(),
+                policy_path=tmp_path / "bundle_policy.json",
+                variant_path="onnx/recommended",
+            )
+        ),
+    )
+    monkeypatch.setattr("kugelaudio.turn._detector.load_schema", load_schema_mock)
+    monkeypatch.setattr(TurnPredictor, "from_verified_bundle", Mock(return_value=predictor))
+
+    detector = TurnDetector.from_pretrained(
+        execution_provider="cpu",
+        policy_path=override_path,
+    )
+
+    assert detector.policy is policy
+    assert load_schema_mock.call_args.args[0] == override_path
+
+
+def test_from_pretrained_rejects_empty_policy_path(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(
+        "kugelaudio.turn._detector.download_bundle",
+        Mock(
+            return_value=SimpleNamespace(
+                bundle=object(),
+                policy_path=tmp_path / "bundle_policy.json",
+                variant_path="onnx/recommended",
+            )
+        ),
+    )
+    with pytest.raises(TurnBundleError, match="policy_path must not be empty"):
+        TurnDetector.from_pretrained(execution_provider="cpu", policy_path="   ")
+
+
 def test_complete_waits_for_action_delay_then_ends() -> None:
     session, predictor = _session(0.8)
 
