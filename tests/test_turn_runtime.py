@@ -19,11 +19,41 @@ pytest.importorskip("pydantic")
 
 from kugelaudio.turn._bundle import verify_bundle
 from kugelaudio.turn._runtime import (
+    ALLOW_ARM64_CPU_ENV,
     TurnMessage,
     TurnPredictor,
     _execution_providers,
+    validate_execution_provider_placement,
 )
 from kugelaudio.turn.errors import TurnAudioError, TurnBundleError
+
+
+def test_linux_arm64_cpu_provider_is_rejected_without_explicit_override() -> None:
+    with pytest.raises(TurnBundleError, match="Linux ARM64"):
+        validate_execution_provider_placement(
+            "cpu",
+            platform_name="linux",
+            machine_name="aarch64",
+            env={},
+        )
+    # Explicit parameter or env override permits offline tests.
+    validate_execution_provider_placement(
+        "cpu",
+        allow_slow_arm64_cpu=True,
+        platform_name="linux",
+        machine_name="aarch64",
+        env={},
+    )
+    validate_execution_provider_placement(
+        "cpu",
+        platform_name="linux",
+        machine_name="aarch64",
+        env={ALLOW_ARM64_CPU_ENV: "1"},
+    )
+    # CUDA, x86_64 CPU/OpenVINO, and macOS Apple Silicon remain permitted.
+    validate_execution_provider_placement("cuda", platform_name="linux", machine_name="aarch64", env={})
+    validate_execution_provider_placement("openvino", platform_name="linux", machine_name="x86_64", env={})
+    validate_execution_provider_placement("cpu", platform_name="darwin", machine_name="arm64", env={})
 
 
 def test_pytorch_import_precedes_onnxruntime_initialization() -> None:

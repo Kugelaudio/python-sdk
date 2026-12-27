@@ -132,6 +132,7 @@ class TurnDetector:
         cpu_threads: int = 12,
         cpu_streams: int = 1,
         execution_provider: ExecutionProvider | None = None,
+        allow_slow_arm64_cpu: bool = False,
     ) -> TurnDetector:
         """Acquire the immutable model revision and load one shared runtime.
 
@@ -163,6 +164,7 @@ class TurnDetector:
                 and policy.runtime.startswith("onnxruntime-openvino")
                 else "cpu"
             ),
+            allow_slow_arm64_cpu=allow_slow_arm64_cpu,
         )
         return cls(predictor, policy, variant_path=downloaded.variant_path)
 

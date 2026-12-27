@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
+import platform
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, cast
+from typing import Final, Literal, Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -19,6 +21,38 @@ from .errors import TurnAudioError, TurnBundleError, TurnDependencyError
 FloatArray = NDArray[np.float32]
 IntArray = NDArray[np.int64]
 ExecutionProvider = Literal["cpu", "openvino", "cuda"]
+ARM64_MACHINES: Final[frozenset[str]] = frozenset({"aarch64", "arm64"})
+ALLOW_ARM64_CPU_ENV: Final[str] = "KUGELTURN_ALLOW_ARM64_CPU"
+
+
+def validate_execution_provider_placement(
+    execution_provider: ExecutionProvider,
+    *,
+    allow_slow_arm64_cpu: bool = False,
+    platform_name: str | None = None,
+    machine_name: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> None:
+    """Reject silent Linux ARM64 ORT CPU EP placement (~440 ms/read, 0 sustained calls).
+
+    Linux ARM64 deployments must use CUDA EP (or x86_64 OpenVINO). Offline tests may opt in
+    explicitly via ``allow_slow_arm64_cpu=True`` or ``KUGELTURN_ALLOW_ARM64_CPU=1``.
+    """
+    if execution_provider != "cpu":
+        return
+    plat = (platform_name or sys.platform).lower()
+    mach = (machine_name or platform.machine()).lower()
+    if not plat.startswith("linux") or mach not in ARM64_MACHINES:
+        return
+    env_map = os.environ if env is None else env
+    if allow_slow_arm64_cpu or env_map.get(ALLOW_ARM64_CPU_ENV, "").strip() == "1":
+        return
+    raise TurnBundleError(
+        f"KugelTurn execution_provider='cpu' is blocked on Linux ARM64 ({mach}): "
+        "plain ORT CPU EP runs at ~440 ms/read (0 sustained calls). Use x86_64 OpenVINO "
+        "('openvino') or CUDA ('cuda'), or pass allow_slow_arm64_cpu=True / set "
+        f"{ALLOW_ARM64_CPU_ENV}=1 for offline tests."
+    )
 
 
 def _execution_providers(
@@ -212,6 +246,7 @@ class TurnPredictor:
         cpu_threads: int = 4,
         cpu_streams: int = 1,
         execution_provider: ExecutionProvider = "cpu",
+        allow_slow_arm64_cpu: bool = False,
     ) -> "TurnPredictor":
         """Verify and load a bundle with the explicitly selected provider."""
         return cls.from_verified_bundle(
@@ -219,6 +254,7 @@ class TurnPredictor:
             cpu_threads=cpu_threads,
             cpu_streams=cpu_streams,
             execution_provider=execution_provider,
+            allow_slow_arm64_cpu=allow_slow_arm64_cpu,
         )
 
     @classmethod
@@ -229,12 +265,17 @@ class TurnPredictor:
         cpu_threads: int = 4,
         cpu_streams: int = 1,
         execution_provider: ExecutionProvider = "cpu",
+        allow_slow_arm64_cpu: bool = False,
     ) -> "TurnPredictor":
         """Load already-verified model files into accelerator sessions."""
         if cpu_threads <= 0:
             raise TurnBundleError(f"cpu_threads must be positive, got {cpu_threads}")
         if cpu_streams <= 0:
             raise TurnBundleError(f"cpu_streams must be positive, got {cpu_streams}")
+        validate_execution_provider_placement(
+            execution_provider,
+            allow_slow_arm64_cpu=allow_slow_arm64_cpu,
+        )
         if sys.version_info < (3, 11):
             raise TurnDependencyError(
                 "Local turn detection requires Python 3.11 or newer for the "
