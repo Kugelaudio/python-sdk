@@ -83,6 +83,11 @@ from kugelaudio.models import (
     WordTimestamp,
     clamp_cfg_scale,
 )
+from kugelaudio.sagemaker import (
+    SageMaker,
+    SageMakerEnhanceResource,
+    UnavailableOnSageMaker,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1875,7 +1880,7 @@ class KugelAudio:
 
     def __init__(
         self,
-        api_key: str,
+        api_key: Optional[str] = None,
         api_url: Optional[str] = None,
         tts_url: Optional[str] = None,
         timeout: float = 60.0,
@@ -1883,6 +1888,7 @@ class KugelAudio:
         region: Optional[str] = None,
         telemetry: Optional[bool] = None,
         *,
+        sagemaker: Optional[SageMaker] = None,
         _integration: str = INTEGRATION_NONE,
     ):
         """Initialize KugelAudio client.
@@ -1910,6 +1916,11 @@ class KugelAudio:
                 this argument. Reports carry error class, failure stage,
                 timings and the server request id only — never text, audio,
                 URLs, keys or exception messages.
+            sagemaker: Run ``client.enhance`` on your own Amazon SageMaker
+                endpoint (:class:`~kugelaudio.SageMaker`) with your AWS
+                credentials, instead of the KugelAudio API. Takes no
+                ``api_key``, URL or region; the other resources are not
+                available on such a client.
             _integration: Internal. Set by the LiveKit/Pipecat plugins when
                 they build a client, stamped as ``kugel.integration``.
 
@@ -1919,6 +1930,17 @@ class KugelAudio:
         This pre-establishes the WebSocket connection so your first TTS request
         is fast (~100ms instead of ~600ms).
         """
+        self._sagemaker = sagemaker
+        if sagemaker is not None:
+            hosted = (api_key, api_url, tts_url, region, telemetry)
+            if any(value is not None for value in hosted):
+                raise ValidationError(
+                    "With sagemaker= your AWS credentials and endpoint are used; "
+                    "do not pass api_key, api_url, tts_url, region or telemetry."
+                )
+            self._init_sagemaker(sagemaker, timeout)
+            return
+
         if not api_key:
             raise ValidationError(
                 "KugelAudio API key is missing. Pass api_key=... to the "
@@ -1967,6 +1989,13 @@ class KugelAudio:
         #   but has ~500ms cold start per call. For best sync performance, use the
         #   async API with asyncio.run() or switch to `streaming_session_sync()` which
         #   maintains a persistent connection.
+
+    def _init_sagemaker(self, config: SageMaker, timeout: float) -> None:
+        """A client of the caller's own endpoints: no hosted API, no key."""
+        self._timeout = timeout
+        for name in ("models", "voices", "dictionaries", "asr", "tts"):
+            setattr(self, name, UnavailableOnSageMaker(name))
+        self.enhance = SageMakerEnhanceResource(self, config)
 
     @classmethod
     async def create(
@@ -2150,6 +2179,9 @@ class KugelAudio:
 
     def close(self) -> None:
         """Close the client and release resources."""
+        if self._sagemaker is not None:
+            self.enhance._runtime.close()
+            return
         self._http_client.close()
         self._async_http.close()
         self._diagnostics.close()
@@ -2173,6 +2205,9 @@ class KugelAudio:
 
     async def aclose(self) -> None:
         """Close the client asynchronously."""
+        if self._sagemaker is not None:
+            self.enhance._runtime.close()
+            return
         self._http_client.close()
         await self._async_http.aclose()
         if hasattr(self.tts, "_close_ws_connection"):

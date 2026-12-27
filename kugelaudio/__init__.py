@@ -68,6 +68,7 @@ from kugelaudio.models import (
     WordAlternatives,
     WordTimestamp,
 )
+from kugelaudio.sagemaker import SageMaker
 from kugelaudio.streaming import (
     MultiContextSession,
     StreamingSession,
@@ -98,6 +99,7 @@ __all__ = [
     "MultiContextSession",
     "NotFoundError",
     "RateLimitError",
+    "SageMaker",
     "ServerRestartingError",
     "SessionUsage",
     "SpeakerPart",

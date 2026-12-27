@@ -841,6 +841,39 @@ async with client.enhance.session() as session:
         ...
 ```
 
+### Your own Amazon SageMaker endpoint
+
+If you run Clarity from AWS Marketplace on your own SageMaker endpoint,
+`client.enhance` can send to it instead of the KugelAudio API. It signs with your
+AWS credentials, needs no KugelAudio API key and sends nothing to KugelAudio.
+
+```bash
+pip install "kugelaudio[sagemaker]"
+```
+
+```python
+from kugelaudio import KugelAudio, SageMaker, load_audio, load_audio_stream
+
+client = KugelAudio(sagemaker=SageMaker(region="eu-central-1", enhance="my-clarity"))
+
+# A recording: noise removal, at most 131 s and 6 MB per call
+result = client.enhance.generate_sync(load_audio("call.wav"), model="clarity-1")
+result.save("call-clean.wav")
+
+# A live stream (Python 3.12 or newer); speaker= keeps only that voice
+audio = load_audio_stream("meeting.wav")
+speaker = load_audio("speaker.wav")
+async for chunk in client.enhance.stream(audio, model="clarity-1", speaker=speaker):
+    ...
+```
+
+`enhance` is the name of your endpoint. Credentials come from the usual AWS
+chain (environment, `AWS_PROFILE`, or the machine's role) and need
+`sagemaker:InvokeEndpoint` for recordings and
+`sagemaker:InvokeEndpointWithBidirectionalStream` for live streams. On this
+client `session()`, `stream_sync()` and every other resource (`tts`, `asr`,
+`voices`, …) raise `ValidationError`; nothing falls back to the hosted API.
+
 ## Error Handling
 
 ```python

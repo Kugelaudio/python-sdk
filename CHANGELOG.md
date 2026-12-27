@@ -1,5 +1,9 @@
 ## Unreleased
 
+- `KugelAudio(sagemaker=SageMaker(region=..., enhance=...))` runs `client.enhance`
+  on your own Clarity endpoint from AWS Marketplace, with your AWS credentials and
+  no KugelAudio API key. Install `kugelaudio[sagemaker]`; live streams need
+  Python 3.12 or newer.
 - The `turn-detection` extra accepts `huggingface-hub` 2.x, so a fresh install gets
   transformers 5.25.0 or later, which fixes CVE-2026-145808. Installs that keep
   `huggingface-hub` 1.x still resolve, with an older transformers.
