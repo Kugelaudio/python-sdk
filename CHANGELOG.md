@@ -1,3 +1,5 @@
+## [kugelaudio-python-sdk-v2.13.0](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.12.0...python-sdk-v2.13.0) (2026-12-27)
+
 ## Unreleased
 
 - `KugelAudio(sagemaker=SageMaker(region=..., enhance=...))` runs `client.enhance`
