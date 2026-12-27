@@ -60,6 +60,9 @@ _INSTALL = 'pip install "kugelaudio[sagemaker]"'
 _FILE_MODEL = "clarity-1"
 _STREAM_PATH = "invocations-bidirectional-stream"
 _CLOSE_TIMEOUT_S = 5.0
+#: The AWS package ends the request body in a task it gives no handle to;
+#: closing the connection before that write logs a traceback for every stream.
+_END_OF_INPUT_GRACE_S = 0.1
 
 
 @dataclass(frozen=True)
@@ -178,11 +181,15 @@ async def _quietly(close: Awaitable[None]) -> None:
 
 async def _release(stream: Any, transport: Any) -> None:
     """Close a stream, answered or not, and the connection it ran on."""
-    if stream is not None:
-        # stream.close() would first wait for an answer that may never come.
-        answered = stream.output_stream is not None
-        await _quietly(stream.close() if answered else stream.input_stream.close())
-    await _quietly(transport.close())
+    try:
+        if stream is not None:
+            # stream.close() would first wait for an answer that may never come.
+            answered = stream.output_stream is not None
+            await _quietly(stream.close() if answered else stream.input_stream.close())
+            # RISK: the traceback returns if that write takes longer than this.
+            await asyncio.sleep(_END_OF_INPUT_GRACE_S)
+    finally:
+        await _quietly(transport.close())
 
 
 class _StreamSocket:
