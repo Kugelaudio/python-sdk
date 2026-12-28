@@ -1,3 +1,5 @@
+## [kugelaudio-python-sdk-v2.14.0](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.13.0...python-sdk-v2.14.0) (2026-12-28)
+
 ## [kugelaudio-python-sdk-v2.13.0](https://github.com/Kugelaudio/KugelAudio/compare/python-sdk-v2.12.0...python-sdk-v2.13.0) (2026-12-27)
 
 ## Unreleased
