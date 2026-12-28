@@ -48,7 +48,7 @@ class WordAlternatives:
 
 @dataclass(frozen=True)
 class SpeakerSegment:
-    """A stretch of one speaker's speech in a turn, in seconds of the stream."""
+    """A stretch of one speaker's speech, in seconds of the stream or recording."""
 
     speaker: str
     start_s: float
@@ -65,9 +65,9 @@ class SpeakerSegment:
 
 @dataclass(frozen=True)
 class SpeakerPart:
-    """One speaker's words in a closed turn, in order.
+    """One speaker's words in a closed turn or a recording, in order.
 
-    ``speaker`` is ``None`` when no speech was heard in the turn.
+    ``speaker`` is ``None`` when no speaker was heard.
     """
 
     speaker: Optional[str]
@@ -88,7 +88,11 @@ class SpeakerPart:
 
 @dataclass(frozen=True)
 class TranscriptionResponse:
-    """Final ASR response; ``text`` is the OpenAI-compatible transcript field."""
+    """Final ASR response; ``text`` is the OpenAI-compatible transcript field.
+
+    ``speaker_segments`` and ``speaker_parts`` are ``None`` unless the request
+    set ``speaker_labels=True``.
+    """
 
     text: str
     transcript: str
@@ -98,12 +102,16 @@ class TranscriptionResponse:
     word_alternatives: List[WordAlternatives] = field(default_factory=list)
     raw: Dict[str, Any] = field(default_factory=dict)
     model_revision: Optional[str] = None
+    speaker_segments: Optional[List[SpeakerSegment]] = None
+    speaker_parts: Optional[List[SpeakerPart]] = None
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "TranscriptionResponse":
         transcript = data.get("transcript") or data.get("text")
         if not isinstance(transcript, str):
             raise ValueError("transcription response is missing text")
+        segments = data.get("speaker_segments")
+        parts = data.get("speaker_parts")
         return cls(
             text=data.get("text", transcript),
             transcript=transcript,
@@ -116,6 +124,14 @@ class TranscriptionResponse:
                 for item in data.get("word_alternatives", [])
             ],
             raw=dict(data),
+            speaker_segments=(
+                None
+                if segments is None
+                else [SpeakerSegment.from_dict(item) for item in segments]
+            ),
+            speaker_parts=(
+                None if parts is None else [SpeakerPart.from_dict(item) for item in parts]
+            ),
         )
 
 

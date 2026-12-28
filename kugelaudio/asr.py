@@ -367,6 +367,7 @@ class ASRResource:
         boosted_phrases: list[str] | None = None,
         project_id: int | None = None,
         dictionary_ids: list[int] | None = None,
+        speaker_labels: bool | None = None,
     ) -> TranscriptionResponse:
         """Transcribe one complete recording.
 
@@ -381,6 +382,10 @@ class ASRResource:
             dictionary_ids: The project dictionaries whose words are applied
                 as phrases after ``boosted_phrases``. Omit it to apply every
                 active dictionary of the project; ``[]`` applies none.
+            speaker_labels: ``True`` labels who is talking: the result's
+                ``speaker_segments`` say who spoke when, and its
+                ``speaker_parts`` split the transcript wherever the speaker
+                changes. Takes longer than a plain transcription.
 
         Example:
             result = client.asr.transcribe(Path("call.wav").read_bytes(), language="de")
@@ -405,6 +410,9 @@ class ASRResource:
             values = [str(i) for i in dictionary_ids] or [""]
             for value in values:
                 fields.append(("dictionary_ids", (None, value, "text/plain")))
+        if speaker_labels is not None:
+            value = "true" if speaker_labels else "false"
+            fields.append(("speaker_labels", (None, value, "text/plain")))
         response = self._client._request_multipart("POST", _TRANSCRIBE_PATH, fields)
         return TranscriptionResponse.from_dict(response)
 

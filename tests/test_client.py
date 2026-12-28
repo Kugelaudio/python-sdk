@@ -195,6 +195,42 @@ class TestASRResource:
             (None, "9", "text/plain"),
         ]
 
+    def test_transcribe_speaker_labels_are_sent_and_parsed_only_when_asked_for(self):
+        plain = {
+            "text": "Hi. Hello.",
+            "transcript": "Hi. Hello.",
+            "language": "en",
+            "duration_s": 2.0,
+            "model": "test-model",
+            "word_alternatives": [],
+        }
+        labelled = {
+            **plain,
+            "speaker_segments": [{"speaker": "S1", "start_s": 0.0, "end_s": 0.9}],
+            "speaker_parts": [
+                {"speaker": "S1", "text": "Hi.", "start_s": 0.0, "end_s": 0.9},
+                {"speaker": None, "text": "Hello.", "start_s": 1.0, "end_s": 2.0},
+            ],
+        }
+        client = KugelAudio(api_key="test_key")
+        client._http_client.request = MagicMock(
+            side_effect=[httpx.Response(200, json=labelled), httpx.Response(200, json=plain)]
+        )
+
+        asked = client.asr.transcribe(b"RIFFdata", speaker_labels=True)
+        default = client.asr.transcribe(b"RIFFdata")
+
+        sent = [call.kwargs["files"] for call in client._http_client.request.call_args_list]
+        assert ("speaker_labels", (None, "true", "text/plain")) in sent[0]
+        assert "speaker_labels" not in [name for name, _ in sent[1]]
+        assert [s.speaker for s in asked.speaker_segments] == ["S1"]
+        assert [(p.speaker, p.text) for p in asked.speaker_parts] == [
+            ("S1", "Hi."),
+            (None, "Hello."),
+        ]
+        assert default.speaker_segments is None
+        assert default.speaker_parts is None
+
     def test_transcribe_without_selection_sends_no_dictionary_fields(self):
         client = KugelAudio(api_key="test_key")
         client._http_client.request = MagicMock(
