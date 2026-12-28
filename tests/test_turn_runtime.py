@@ -7,6 +7,7 @@ import hashlib
 import inspect
 import json
 import textwrap
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +18,7 @@ import pytest
 
 pytest.importorskip("pydantic")
 
-from kugelaudio.turn._bundle import verify_bundle
+from kugelaudio.turn._bundle import VerifiedBundle, verify_bundle
 from kugelaudio.turn._runtime import (
     ALLOW_ARM64_CPU_ENV,
     TurnMessage,
@@ -25,7 +26,7 @@ from kugelaudio.turn._runtime import (
     _execution_providers,
     validate_execution_provider_placement,
 )
-from kugelaudio.turn.errors import TurnAudioError, TurnBundleError
+from kugelaudio.turn.errors import TurnAudioError, TurnBundleError, TurnDependencyError
 
 
 def test_linux_arm64_cpu_provider_is_rejected_without_explicit_override() -> None:
@@ -54,6 +55,21 @@ def test_linux_arm64_cpu_provider_is_rejected_without_explicit_override() -> Non
     validate_execution_provider_placement("cuda", platform_name="linux", machine_name="aarch64", env={})
     validate_execution_provider_placement("openvino", platform_name="linux", machine_name="x86_64", env={})
     validate_execution_provider_placement("cpu", platform_name="darwin", machine_name="arm64", env={})
+
+
+def test_loading_on_linux_arm64_cpu_warns_and_continues(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("kugelaudio.turn._runtime.sys.platform", "linux")
+    monkeypatch.setattr("kugelaudio.turn._runtime.platform.machine", lambda: "aarch64")
+    monkeypatch.delenv(ALLOW_ARM64_CPU_ENV, raising=False)
+    # The next check after the placement one proves that loading went on.
+    monkeypatch.setattr("kugelaudio.turn._runtime.sys.version_info", (3, 10))
+
+    with pytest.warns(RuntimeWarning, match="Linux ARM64"), pytest.raises(TurnDependencyError):
+        TurnPredictor.from_verified_bundle(cast(VerifiedBundle, None))
+
+    with warnings.catch_warnings(), pytest.raises(TurnDependencyError):
+        warnings.simplefilter("error")
+        TurnPredictor.from_verified_bundle(cast(VerifiedBundle, None), allow_slow_arm64_cpu=True)
 
 
 def test_pytorch_import_precedes_onnxruntime_initialization() -> None:

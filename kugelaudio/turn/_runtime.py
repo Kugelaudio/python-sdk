@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import sys
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,10 +34,10 @@ def validate_execution_provider_placement(
     machine_name: str | None = None,
     env: Mapping[str, str] | None = None,
 ) -> None:
-    """Reject silent Linux ARM64 ORT CPU EP placement (~440 ms/read, 0 sustained calls).
+    """Raise when the ORT CPU EP would run on Linux ARM64 (~440 ms/read, 0 sustained calls).
 
-    Linux ARM64 deployments must use CUDA EP (or x86_64 OpenVINO). Offline tests may opt in
-    explicitly via ``allow_slow_arm64_cpu=True`` or ``KUGELTURN_ALLOW_ARM64_CPU=1``.
+    A live deployment calls this to refuse the placement; loading a predictor only warns.
+    Accept the placement explicitly via ``allow_slow_arm64_cpu=True`` or ``KUGELTURN_ALLOW_ARM64_CPU=1``.
     """
     if execution_provider != "cpu":
         return
@@ -48,7 +49,7 @@ def validate_execution_provider_placement(
     if allow_slow_arm64_cpu or env_map.get(ALLOW_ARM64_CPU_ENV, "").strip() == "1":
         return
     raise TurnBundleError(
-        f"KugelTurn execution_provider='cpu' is blocked on Linux ARM64 ({mach}): "
+        f"KugelTurn execution_provider='cpu' is too slow for live calls on Linux ARM64 ({mach}): "
         "plain ORT CPU EP runs at ~440 ms/read (0 sustained calls). Use x86_64 OpenVINO "
         "('openvino') or CUDA ('cuda'), or pass allow_slow_arm64_cpu=True / set "
         f"{ALLOW_ARM64_CPU_ENV}=1 for offline tests."
@@ -272,10 +273,14 @@ class TurnPredictor:
             raise TurnBundleError(f"cpu_threads must be positive, got {cpu_threads}")
         if cpu_streams <= 0:
             raise TurnBundleError(f"cpu_streams must be positive, got {cpu_streams}")
-        validate_execution_provider_placement(
-            execution_provider,
-            allow_slow_arm64_cpu=allow_slow_arm64_cpu,
-        )
+        try:
+            validate_execution_provider_placement(
+                execution_provider,
+                allow_slow_arm64_cpu=allow_slow_arm64_cpu,
+            )
+        except TurnBundleError as exc:
+            # Released versions load here, so callers get a warning, not an error.
+            warnings.warn(str(exc), RuntimeWarning, stacklevel=2)
         if sys.version_info < (3, 11):
             raise TurnDependencyError(
                 "Local turn detection requires Python 3.11 or newer for the "
